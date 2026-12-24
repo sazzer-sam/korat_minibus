@@ -1,0 +1,114 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/Users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/Users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isValidName(name) {
+      return name is string && name.size() > 0 && name.size() <= 200;
+    }
+
+    // ---------- Users ----------
+    // Private profile data. Only the owner or an admin can read it.
+    // Users can only edit their own name/photo; role is managed by admins.
+    match /Users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['email', 'name', 'role', 'createdAt', 'photoUrl'])
+        && request.resource.data.role == 'member'
+        && request.resource.data.email == request.auth.token.email
+        && isValidName(request.resource.data.name);
+
+      allow update: if isAdmin()
+        || (isSignedIn()
+          && request.auth.uid == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photoUrl'])
+          && isValidName(request.resource.data.name));
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Public map data ----------
+    // Everyone can read; only admins can change.
+    match /Place/{placeId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isValidName(request.resource.data.name)
+        && request.resource.data.location is latlng
+        && request.resource.data.routes is list;
+      allow delete: if isAdmin();
+    }
+
+    match /Route/{routeId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isValidName(request.resource.data.name)
+        && request.resource.data.color is string
+        && request.resource.data.polyline is string
+        && request.resource.data.detail is string
+        && request.resource.data.start is latlng
+        && request.resource.data.end is latlng;
+      allow delete: if isAdmin();
+    }
+
+    match /BusStop/{busStopId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isValidName(request.resource.data.name)
+        && request.resource.data.location is latlng
+        && request.resource.data.routes is list;
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Reviews ----------
+    // Public reviews that users can write only as themselves.
+    match /Reviews/{reviewId} {
+      allow read: if true;
+
+      // Author name/photo are copied onto the review so reviews can be shown
+      // publicly without exposing private Users documents (email, etc.).
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['busStopId', 'userId', 'rating', 'reviewText', 'postAt', 'userName', 'userPhotoUrl'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.busStopId is string
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.reviewText is string
+        && request.resource.data.reviewText.size() <= 1000
+        && request.resource.data.postAt is timestamp
+        && request.resource.data.userName is string
+        && request.resource.data.userName.size() <= 100
+        && request.resource.data.userPhotoUrl is string
+        && request.resource.data.userPhotoUrl.size() <= 500
+        && get(/databases/$(database)/documents/Users/$(request.auth.uid)).data.name == request.resource.data.userName;
+
+      allow update: if isAdmin()
+        || (isSignedIn()
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'reviewText', 'postAt'])
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1
+          && request.resource.data.rating <= 5
+          && request.resource.data.reviewText is string
+          && request.resource.data.reviewText.size() <= 1000
+          && request.resource.data.postAt is timestamp);
+
+      allow delete: if isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+  }
+}

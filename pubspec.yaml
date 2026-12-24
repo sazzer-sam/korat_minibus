@@ -1,0 +1,59 @@
+name: korat_minibus
+description: "Korat Minibus: Info for minibus routes in Nakhon Ratchasima, Thailand."
+publish_to: 'none'
+
+version: 1.2.0+1
+
+environment:
+  sdk: ^3.8.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # UI
+  cupertino_icons: ^1.0.8
+  google_fonts: ^6.2.1
+  fluttertoast: ^9.0.0
+  flutter_colorpicker: ^1.1.0
+  image_picker: ^1.2.0
+  firebase_storage: ^13.0.3
+
+  # Maps & Location
+  google_maps_flutter: ^2.12.3
+  geolocator: ^14.0.2
+  polyline_codec: ^0.1.6
+
+  # Firebase
+  firebase_core: ^4.0.0
+  firebase_auth: ^6.1.1
+  cloud_firestore: ^6.0.0
+  cloud_functions: ^6.0.3
+
+  # State Management
+  provider: ^6.1.1
+  google_api_availability: ^5.0.1
+  google_sign_in: ^7.2.0
+
+  # Utilities
+  intl: ^0.20.2
+  rxdart: ^0.28.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_icons:
+  android: true
+  image_path: "assets/icons/app_icon.png"
+  adaptive_icon_background: "#ff7900"
+  adaptive_icon_foreground: "assets/icons/app_icon.png"
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/
+    - assets/icons/
