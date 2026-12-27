@@ -29,7 +29,7 @@
 | Frontend | Flutter 3.32 / Dart 3.8, Provider, RxDart |
 | Maps & Location | google_maps_flutter, geolocator, polyline_codec |
 | Backend | Firebase Auth, Cloud Firestore, Cloud Storage, Cloud Functions (Node 22, v2 callable) |
-| Security | Firestore Security Rules, Storage Rules, admin role ตรวจฝั่งเซิร์ฟเวอร์ |
+| Security | Firestore Security Rules, Storage Rules, admin role ตรวจฝั่งเซิร์ฟเวอร์, Firebase App Check (Play Integrity) |
 
 ## โครงสร้างข้อมูล (Firestore)
 
@@ -108,16 +108,30 @@ firebase deploy --only storage
 firebase deploy --only functions
 ```
 
-### 6. สร้างบัญชี admin แรก
+### 6. ตั้งค่า Firebase App Check
+แอปเปิดใช้ App Check ทุกบริการ (Firestore, Storage, Cloud Functions) โดยค่าเริ่มต้นใช้ **Play Integrity** สำหรับ build จริง:
+1. เปิดใช้ **Play Integrity API** ใน Google Cloud Console ของโปรเจกต์เดียวกัน
+2. Firebase Console → **App Check** → เลือกแอป Android → ลงทะเบียนผู้ให้บริการ **Play Integrity**
+3. เปิด **Enforcement** สำหรับ Cloud Firestore, Cloud Storage และ Cloud Functions
+   (Cloud Functions ตั้ง `enforceAppCheck: true` ในโค้ดแล้ว จึงมีผลทันทีหลัง deploy)
+4. สำหรับ emulator หรือ APK ที่ติดตั้งเอง (sideload) ให้ build ด้วย debug provider แล้วนำ debug token จาก logcat ไปเพิ่มใน Firebase Console → App Check → Manage debug tokens:
+   ```bash
+   flutter build apk --release --dart-define=APP_CHECK_DEBUG=true
+   ```
+   token จะขึ้นใน logcat ในรูปแบบ `Enter this debug secret into the allow list ...`
+
+> **หมายเหตุ:** APK production ที่ build ปกติจะใช้ Play Integrity ซึ่งต้องติดตั้งผ่าน Google Play (internal testing/production track) จึงจะผ่านการตรวจสอบ — ถ้าจะแจก APK ให้ติดตั้งตรง ๆ ต้องใช้ debug provider พร้อมลงทะเบียน token ของอุปกรณ์นั้นล่วงหน้า
+
+### 7. สร้างบัญชี admin แรก
 1. สมัครสมาชิกผ่านแอป (จะได้ role `member`)
 2. ใน Firebase Console → Firestore → `Users/{uid}` → แก้ `role` เป็น `admin`
 
-### 7. รันแอป
+### 8. รันแอป
 ```bash
 flutter run
 ```
 
-### 8. Build release (ถ้ามี keystore)
+### 9. Build release (ถ้ามี keystore)
 สร้าง `android/key.properties`:
 ```properties
 storePassword=...
@@ -140,7 +154,7 @@ GitHub Actions (`.github/workflows/ci.yml`) รันทั้ง analyze/test/l
 
 - รองรับ Android เท่านั้น (ยังไม่มี iOS/Web)
 - ยังไม่มีฟีเจอร์ลืมรหัสผ่าน / ยืนยันอีเมล
-- ยังไม่ได้เปิดใช้ Firebase App Check (แนะนำให้เปิด Play Integrity เพิ่มก่อน production)
+- Play Integrity ต้องติดตั้งแอปผ่าน Google Play เพื่อให้ได้ token ที่ผ่านการตรวจสอบ (การทดสอบบน emulator/APK ติดตั้งเองใช้ debug provider + token ที่ลงทะเบียนไว้)
 - โค้ดหน้าหลัก (`lib/main.dart`) ยังรวม UI/state ไว้ในไฟล์เดียว — แผนถัดไปคือแยกเป็น feature modules และเพิ่ม test coverage
 
 ## License

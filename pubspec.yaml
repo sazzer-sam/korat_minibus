@@ -17,18 +17,20 @@ dependencies:
   fluttertoast: ^9.0.0
   flutter_colorpicker: ^1.1.0
   image_picker: ^1.2.0
-  firebase_storage: ^13.0.3
 
   # Maps & Location
   google_maps_flutter: ^2.12.3
   geolocator: ^14.0.2
   polyline_codec: ^0.1.6
 
-  # Firebase
-  firebase_core: ^4.0.0
-  firebase_auth: ^6.1.1
-  cloud_firestore: ^6.0.0
-  cloud_functions: ^6.0.3
+  # Firebase: pin exact versions together with firebase_app_check 0.4.1+1
+  # so the Android plugins stay compatible with the project's Kotlin 2.1.0.
+  firebase_core: 4.2.0
+  firebase_auth: 6.1.1
+  cloud_firestore: 6.0.3
+  cloud_functions: 6.0.3
+  firebase_storage: 13.0.3
+  firebase_app_check: 0.4.1+1
 
   # State Management
   provider: ^6.1.1

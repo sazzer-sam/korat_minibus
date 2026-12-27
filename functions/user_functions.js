@@ -27,116 +27,130 @@ async function requireAdmin(request) {
 }
 
 // สร้างผู้ใช้ (admin เท่านั้น)
-exports.createUserAccount = onCall(async (request) => {
-  await requireAdmin(request);
+exports.createUserAccount = onCall(
+    {enforceAppCheck: true},
+    async (request) => {
+      await requireAdmin(request);
 
-  const {email, password, role = "member", name = ""} = request.data || {};
+      const {email, password, role = "member", name = ""} = request.data || {};
 
-  if (typeof email !== "string" || !EMAIL_RE.test(email)) {
-    throw new HttpsError("invalid-argument", "อีเมลไม่ถูกต้อง");
-  }
-  if (typeof password !== "string" || password.length < 6) {
-    throw new HttpsError(
-        "invalid-argument",
-        "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร",
-    );
-  }
-  if (!VALID_ROLES.includes(role)) {
-    throw new HttpsError("invalid-argument", "role ไม่ถูกต้อง");
-  }
+      if (typeof email !== "string" || !EMAIL_RE.test(email)) {
+        throw new HttpsError("invalid-argument", "อีเมลไม่ถูกต้อง");
+      }
+      if (typeof password !== "string" || password.length < 6) {
+        throw new HttpsError(
+            "invalid-argument",
+            "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร",
+        );
+      }
+      if (!VALID_ROLES.includes(role)) {
+        throw new HttpsError("invalid-argument", "role ไม่ถูกต้อง");
+      }
 
-  try {
-    const userRecord = await admin.auth().createUser({
-      email,
-      password,
-      displayName: typeof name === "string" && name.trim() ?
-        name.trim() : undefined,
-    });
+      try {
+        const userRecord = await admin.auth().createUser({
+          email,
+          password,
+          displayName: typeof name === "string" && name.trim() ?
+              name.trim() :
+              undefined,
+        });
 
-    await db().collection("Users").doc(userRecord.uid).set({
-      email,
-      name: typeof name === "string" ? name.trim() : "",
-      role,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-    });
+        await db().collection("Users").doc(userRecord.uid).set({
+          email,
+          name: typeof name === "string" ? name.trim() : "",
+          role,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
 
-    return {message: "User created successfully", uid: userRecord.uid};
-  } catch (error) {
-    if (error instanceof HttpsError) throw error;
-    console.error("createUserAccount failed", error);
-    throw new HttpsError("internal", "ไม่สามารถสร้างผู้ใช้ได้");
-  }
-});
+        return {message: "User created successfully", uid: userRecord.uid};
+      } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        console.error("createUserAccount failed", error);
+        throw new HttpsError("internal", "ไม่สามารถสร้างผู้ใช้ได้");
+      }
+    },
+);
 
 // ลบผู้ใช้ (admin เท่านั้น และห้ามลบตัวเอง)
-exports.deleteUserAccount = onCall(async (request) => {
-  const callerUid = await requireAdmin(request);
-  const {uid} = request.data || {};
+exports.deleteUserAccount = onCall(
+    {enforceAppCheck: true},
+    async (request) => {
+      const callerUid = await requireAdmin(request);
+      const {uid} = request.data || {};
 
-  if (typeof uid !== "string" || !uid) {
-    throw new HttpsError("invalid-argument", "UID is required");
-  }
-  if (uid === callerUid) {
-    throw new HttpsError("failed-precondition", "ไม่สามารถลบบัญชีของตัวเองได้");
-  }
+      if (typeof uid !== "string" || !uid) {
+        throw new HttpsError("invalid-argument", "UID is required");
+      }
+      if (uid === callerUid) {
+        throw new HttpsError(
+            "failed-precondition",
+            "ไม่สามารถลบบัญชีของตัวเองได้",
+        );
+      }
 
-  try {
-    await admin.auth().deleteUser(uid);
-  } catch (error) {
-    // User may already be removed from Auth; still clean up Firestore.
-    if (error.code !== "auth/user-not-found") {
-      console.error("deleteUserAccount failed", error);
-      throw new HttpsError("internal", "ไม่สามารถลบผู้ใช้ได้");
-    }
-  }
+      try {
+        await admin.auth().deleteUser(uid);
+      } catch (error) {
+        // User may already be removed from Auth; still clean up Firestore.
+        if (error.code !== "auth/user-not-found") {
+          console.error("deleteUserAccount failed", error);
+          throw new HttpsError("internal", "ไม่สามารถลบผู้ใช้ได้");
+        }
+      }
 
-  await db().collection("Users").doc(uid).delete();
-  return {message: "User deleted successfully"};
-});
+      await db().collection("Users").doc(uid).delete();
+      return {message: "User deleted successfully"};
+    },
+);
 
 // อัปเดทอีเมล/ชื่อ/role ของผู้ใช้ (admin เท่านั้น)
-exports.updateUserEmail = onCall(async (request) => {
-  await requireAdmin(request);
+exports.updateUserEmail = onCall(
+    {enforceAppCheck: true},
+    async (request) => {
+      await requireAdmin(request);
 
-  const {uid, email, name, role} = request.data || {};
+      const {uid, email, name, role} = request.data || {};
 
-  if (typeof uid !== "string" || !uid) {
-    throw new HttpsError("invalid-argument", "UID is required");
-  }
-  if (typeof email !== "string" || !EMAIL_RE.test(email)) {
-    throw new HttpsError("invalid-argument", "อีเมลไม่ถูกต้อง");
-  }
-  if (role !== undefined && !VALID_ROLES.includes(role)) {
-    throw new HttpsError("invalid-argument", "role ไม่ถูกต้อง");
-  }
+      if (typeof uid !== "string" || !uid) {
+        throw new HttpsError("invalid-argument", "UID is required");
+      }
+      if (typeof email !== "string" || !EMAIL_RE.test(email)) {
+        throw new HttpsError("invalid-argument", "อีเมลไม่ถูกต้อง");
+      }
+      if (role !== undefined && !VALID_ROLES.includes(role)) {
+        throw new HttpsError("invalid-argument", "role ไม่ถูกต้อง");
+      }
 
-  try {
-    await admin.auth().updateUser(uid, {
-      email,
-      displayName: typeof name === "string" && name.trim() ?
-        name.trim() : undefined,
-    });
-  } catch (error) {
-    if (error.code === "auth/email-already-exists") {
-      throw new HttpsError("already-exists", "อีเมลนี้ถูกใช้แล้ว");
-    }
-    console.error("updateUserEmail failed", error);
-    throw new HttpsError("internal", "ไม่สามารถอัปเดตอีเมลได้");
-  }
+      try {
+        await admin.auth().updateUser(uid, {
+          email,
+          displayName: typeof name === "string" && name.trim() ?
+              name.trim() :
+              undefined,
+        });
+      } catch (error) {
+        if (error.code === "auth/email-already-exists") {
+          throw new HttpsError("already-exists", "อีเมลนี้ถูกใช้แล้ว");
+        }
+        console.error("updateUserEmail failed", error);
+        throw new HttpsError("internal", "ไม่สามารถอัปเดตอีเมลได้");
+      }
 
-  const userUpdate = {email};
-  if (typeof name === "string") userUpdate.name = name.trim();
-  if (role !== undefined) userUpdate.role = role;
-  await db().collection("Users").doc(uid).set(userUpdate, {merge: true});
+      const userUpdate = {email};
+      if (typeof name === "string") userUpdate.name = name.trim();
+      if (role !== undefined) userUpdate.role = role;
+      await db().collection("Users").doc(uid).set(userUpdate, {merge: true});
 
-  return {message: "User updated successfully"};
-});
+      return {message: "User updated successfully"};
+    },
+);
 
 // สร้างเส้นทางด้วย Routes API (คีย์เก็บเป็น secret ฝั่งเซิร์ฟเวอร์ ไม่ฝังในแอป)
 const routesApiKey = defineSecret("ROUTES_API_KEY");
 
 exports.getRoutePolyline = onCall(
-    {secrets: [routesApiKey]},
+    {secrets: [routesApiKey], enforceAppCheck: true},
     async (request) => {
       await requireAdmin(request);
 

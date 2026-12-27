@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,6 +7,7 @@ import 'package:polyline_codec/polyline_codec.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_api_availability/google_api_availability.dart';
@@ -32,8 +34,28 @@ void main() async {
 
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await Firebase.initializeApp();
+  await _activateAppCheck();
   await FirebaseAuth.instance.setLanguageCode('th');
   runApp(const MyApp());
+}
+
+/// Local testing on an emulator / sideloaded APK can pass
+/// `--dart-define=APP_CHECK_DEBUG=true` to use the App Check debug provider.
+/// Register the printed debug token in Firebase Console (App Check → Apps →
+/// Manage debug tokens) or via the App Check REST API. Production builds use
+/// Play Integrity by default.
+const bool _useAppCheckDebug = bool.fromEnvironment('APP_CHECK_DEBUG');
+
+Future<void> _activateAppCheck() async {
+  try {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: (kDebugMode || _useAppCheckDebug)
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+    );
+  } catch (e) {
+    debugPrint('App Check activation failed: $e');
+  }
 }
 
 class MyApp extends StatelessWidget {
